@@ -396,10 +396,14 @@ def _rect_esquinas(x, y, w, h, tl, tr, br, bl) -> str:
             f"V{y + tl}" + (f"A{tl} {tl} 0 0 1 {x + tl} {y}" if tl else "") + "Z")
 
 
-def contacto(tema: str, clave: str, rotulo: str, valor: str, posicion: int, ancho: float) -> str:
+def contacto(tema: str, clave: str, rotulo: str, valor: str, posicion: int, ancho: float, destacado: bool = False) -> str:
     """Uno de los tres segmentos (posición 0, 1 o 2) de la barra de contacto.
 
-    En móvil no cabe el valor (el email solo ya ocupa más que un tercio), así
+    El primero (web) puede ir destacado como boton principal: fondo del acento,
+    icono, rotulo, valor y flecha en blanco, y un icono de enlace externo para
+    que se vea claramente que sale de GitHub. Los demas segmentos quedan como
+    antes: fondo de tarjeta, borde y trazos del tema.
+    En móvil no cabe el valor (el email solo ya ocupa mas que un tercio), así
     que el segmento lleva el icono y el rótulo, centrados.
     """
     movil = es_movil(ancho)
@@ -409,22 +413,36 @@ def contacto(tema: str, clave: str, rotulo: str, valor: str, posicion: int, anch
     t = lz.t
     r = 12
     esquinas = {0: (r, 0, 0, r), 1: (0, 0, 0, 0), 2: (0, r, r, 0)}[posicion]
+    if destacado:
+        relleno, trazo = t["acento"], "none"
+        color_icono = color_valor = color_flecha = color_texto = "#ffffff"
+        opacidad_rotulo = ' opacity="0.92"'
+    else:
+        relleno, trazo = t["fondo"], t["linea"]
+        color_icono, color_valor, color_flecha, color_texto = t["acento"], t["tinta"], t["suave"], t["suave"]
+        opacidad_rotulo = ""
     # El borde de fuera se dibuja entero; entre segmentos, solo la línea izquierda
     # del segundo y del tercero, para que no se dupliquen.
     lz.raw(f'<path d="{_rect_esquinas(0.5, 0.5, w - 1 + (1 if posicion < 2 else 0), h - 1, *esquinas)}" '
-           f'fill="{t["fondo"]}" stroke="{t["linea"]}"/>')
+           f'fill="{relleno}" stroke="{trazo}"/>')
     if posicion < 2:
-        lz.raw(f'<rect x="{w - 0.6}" y="1" width="1" height="{h - 2}" fill="{t["fondo"]}"/>')
+        lz.raw(f'<rect x="{w - 0.6}" y="1" width="1" height="{h - 2}" fill="{relleno if destacado else t["fondo"]}"/>')
     if movil:
-        lz.raw(f'<g transform="translate({f1(w / 2 - 8)} 13)" fill="none" stroke="{t["acento"]}" stroke-width="1.4" '
+        lz.raw(f'<g transform="translate({f1(w / 2 - 8)} 13)" fill="none" stroke="{color_icono}" stroke-width="1.4" '
                f'stroke-linecap="round" stroke-linejoin="round">{ICONOS_CONTACTO[clave]}</g>')
-        lz.raw(lz.texto(w / 2, 48, rotulo, "pequeno-fuerte", "tinta", anchor="middle"))
+        lz.raw(lz.texto(w / 2, 48, rotulo, "pequeno-fuerte", color_texto, anchor="middle"))
         return lz.render()
-    lz.raw(f'<g transform="translate(22 {h / 2 - 8})" fill="none" stroke="{t["acento"]}" stroke-width="1.4" '
+    lz.raw(f'<g transform="translate(22 {h / 2 - 8})" fill="none" stroke="{color_icono}" stroke-width="1.4" '
            f'stroke-linecap="round" stroke-linejoin="round">{ICONOS_CONTACTO[clave]}</g>')
-    lz.raw(lz.texto(52, 25, rotulo, "mono-pequeno", "suave", mayus=True))
-    lz.raw(lz.texto(52, 42, valor, "pequeno-fuerte", "tinta"))
-    lz.raw(f'<path d="M{w - 30} {h / 2 + 4}l7-7M{w - 29} {h / 2 - 3}h6v6" fill="none" stroke="{t["suave"]}" '
+    lz.raw(lz.texto(52, 25, rotulo, "mono-pequeno", color_texto, mayus=True, extra=opacidad_rotulo))
+    lz.raw(lz.texto(52, 42, valor, "pequeno-fuerte", color_valor))
+    if destacado and not movil:
+        # Icono de enlace externo justo despues del valor.
+        x_icono = 52 + medir(valor, "pequeno-fuerte") + 10
+        lz.raw(f'<g transform="translate({f1(x_icono)} 34) scale({12 / 16:.3f})" fill="none" stroke="#ffffff" '
+               f'stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">'
+               f'M13 2h-6v6M2 14h6v-6M2 14 13 2</g>')
+    lz.raw(f'<path d="M{w - 30} {h / 2 + 4}l7-7M{w - 29} {h / 2 - 3}h6v6" fill="none" stroke="{color_flecha}" '
            f'stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>')
     return lz.render()
 
@@ -482,7 +500,7 @@ def main() -> None:
     for i, (clave, rotulo, valor) in enumerate(segmentos):
         guardar_versiones(f"contacto-{clave}",
                           lambda tema, ancho, clave=clave, rotulo=rotulo, valor=valor, i=i:
-                          contacto(tema, clave, rotulo, valor, i, ancho))
+                          contacto(tema, clave, rotulo, valor, i, ancho, clave == "web"))
     print("sobre-mi, trayectoria, stack, idioma y contacto generados")
 
 
